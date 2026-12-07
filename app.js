@@ -180,12 +180,26 @@ function newMaterialDot(module = '') {
     : '';
 }
 
+function syncMaterialIcon() {
+  if (typeof navigator.setAppBadge !== 'function') return;
+  const count = materials.filter(item => !seenMaterials.has(item.id)).length;
+  navigator.setAppBadge(count).catch(() => {});
+}
+
+function materialIconControl() {
+  return typeof navigator.setAppBadge === 'function' && navigator.standalone === true
+    && typeof Notification !== 'undefined' && Notification.permission === 'default'
+    ? '<button type="button" class="btn alt" data-material-icon>Włącz licznik na ikonie</button>'
+    : '';
+}
+
 function renderMaterials(module) {
   return materials.filter(item => item.module === module).map(item =>
     `<aside class="notice" aria-label="Materiał do powtórki">
       <strong>${esc(item.title)}</strong>
       ${seenMaterials.has(item.id) ? '' : `<span class="material-new" data-material-badge="${esc(item.id)}">Nowe</span>`}
       <br><a href="${esc(item.url)}" data-material-link="${esc(item.id)}" target="_blank" rel="noopener">${esc(item.linkText)}</a>
+      ${materialIconControl()}
     </aside>`
   ).join('');
 }
@@ -193,6 +207,7 @@ function renderMaterials(module) {
 function markMaterialOpened(id) {
   if (seenMaterials.has(id)) return;
   seenMaterials.add(id);
+  syncMaterialIcon();
   try { localStorage.setItem(seenMaterialsKey, JSON.stringify([...seenMaterials])); } catch {}
   document.querySelectorAll('[data-material-badge]').forEach(badge => {
     if (badge.dataset.materialBadge === id) badge.remove();
@@ -252,7 +267,7 @@ function exposureDifference() {
   return Math.log2((sim.aperture**2/sim.shutter)/(2.8**2/125))-Math.log2(sim.iso/100);
 }
 function slider(key,name,min,max,step,unit){let value=sim[key],display=key==='aperture'?'f/'+value:key==='shutter'?'1/'+value+' s':value+(unit==='mm'?' mm':'');return `<div class="slider-row"><label for="sim-${key}">${name}<strong id="val-${key}">${display}</strong></label><input id="sim-${key}" data-slider="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></div>`}
-function bind(){document.querySelectorAll('[data-material-link]').forEach(link=>link.addEventListener('click',()=>markMaterialOpened(link.dataset.materialLink)));document.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>show(x.dataset.tab));document.querySelectorAll('[data-module]').forEach(x=>x.onclick=()=>{selectedModule=x.dataset.module;quizIndex=0;quizAnswer=null;show('lekcje')});document.querySelector('#moduleSelect')?.addEventListener('change',e=>{selectedModule=e.target.value;quizIndex=0;quizAnswer=null;show()});document.querySelectorAll('[data-complete]').forEach(x=>x.onclick=()=>{let id=x.dataset.complete;progress.done=progress.done.includes(id)?progress.done.filter(z=>z!==id):[...progress.done,id];save();show()});document.querySelectorAll('[data-slider]').forEach(input => {
+function bind(){document.querySelectorAll('[data-material-icon]').forEach(button=>button.addEventListener('click',async()=>{try{await Notification.requestPermission();syncMaterialIcon();if(Notification.permission!=='default')button.remove();}catch{}}));document.querySelectorAll('[data-material-link]').forEach(link=>link.addEventListener('click',()=>markMaterialOpened(link.dataset.materialLink)));document.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>show(x.dataset.tab));document.querySelectorAll('[data-module]').forEach(x=>x.onclick=()=>{selectedModule=x.dataset.module;quizIndex=0;quizAnswer=null;show('lekcje')});document.querySelector('#moduleSelect')?.addEventListener('change',e=>{selectedModule=e.target.value;quizIndex=0;quizAnswer=null;show()});document.querySelectorAll('[data-complete]').forEach(x=>x.onclick=()=>{let id=x.dataset.complete;progress.done=progress.done.includes(id)?progress.done.filter(z=>z!==id):[...progress.done,id];save();show()});document.querySelectorAll('[data-slider]').forEach(input => {
     input.oninput = () => {
       const key = input.dataset.slider;
       sim[key] = Number(input.value);
@@ -286,7 +301,7 @@ function bind(){document.querySelectorAll('[data-material-link]').forEach(link=>
     show('quiz');
     document.querySelector('[data-answer]')?.focus();
   });
-  ['lesson','question','contest'].forEach(type=>document.getElementById(type+'Form')?.addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);if(type==='lesson')data.lessons.push({id:'custom_'+Date.now(),module:f.get('module'),title:f.get('title').trim(),body:f.get('body').trim()});if(type==='question')data.questions.push({module:f.get('module'),q:f.get('q').trim(),a:[0,1,2,3].map(i=>f.get('a'+i).trim()),correct:Number(f.get('correct')),why:f.get('why').trim()});if(type==='contest')data.contests.push({title:f.get('title').trim(),date:f.get('date'),description:f.get('description').trim(),status:'Ogłoszenie lokalne'});save();alert('Zapisano na tym urządzeniu. Aby udostępnić treść innym, potrzebna będzie publikacja nowej wersji lub przyszła baza danych.');show('panel')}));document.getElementById('export')?.addEventListener('click',()=>{let blob=new Blob([JSON.stringify({version:2,data,progress},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='fotoakademia-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});document.getElementById('import')?.addEventListener('change',async e=>{let file=e.target.files[0];if(!file)return;try{let obj=JSON.parse(await file.text());if(!obj.data||!Array.isArray(obj.data.lessons)||!Array.isArray(obj.data.questions)||!Array.isArray(obj.data.contests)||obj.data.lessons.length>2000||obj.data.questions.length>5000||obj.data.contests.length>1000)throw Error('Nieprawidłowy format');data=withHistoryLessons(obj.data);save();show('panel');alert('Wczytano kopię materiałów')}catch{alert('Nie można wczytać pliku. Sprawdź format kopii FotoAkademii.')}});document.getElementById('reset')?.addEventListener('click',()=>{if(confirm('Przywrócić materiały przykładowe? Własne wpisy znikną z tego urządzenia.')){data=structuredClone(defaults);save();show('panel')}});document.querySelectorAll('[data-delete]').forEach(x=>x.onclick=()=>{let [kind,id]=x.dataset.delete.split(':');if(!confirm('Usunąć wpis?'))return;if(kind==='lesson')data.lessons=data.lessons.filter(l=>l.id!==id);if(kind==='contest')data.contests.splice(Number(id),1);save();show('panel')})}show();if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  ['lesson','question','contest'].forEach(type=>document.getElementById(type+'Form')?.addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);if(type==='lesson')data.lessons.push({id:'custom_'+Date.now(),module:f.get('module'),title:f.get('title').trim(),body:f.get('body').trim()});if(type==='question')data.questions.push({module:f.get('module'),q:f.get('q').trim(),a:[0,1,2,3].map(i=>f.get('a'+i).trim()),correct:Number(f.get('correct')),why:f.get('why').trim()});if(type==='contest')data.contests.push({title:f.get('title').trim(),date:f.get('date'),description:f.get('description').trim(),status:'Ogłoszenie lokalne'});save();alert('Zapisano na tym urządzeniu. Aby udostępnić treść innym, potrzebna będzie publikacja nowej wersji lub przyszła baza danych.');show('panel')}));document.getElementById('export')?.addEventListener('click',()=>{let blob=new Blob([JSON.stringify({version:2,data,progress},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='fotoakademia-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});document.getElementById('import')?.addEventListener('change',async e=>{let file=e.target.files[0];if(!file)return;try{let obj=JSON.parse(await file.text());if(!obj.data||!Array.isArray(obj.data.lessons)||!Array.isArray(obj.data.questions)||!Array.isArray(obj.data.contests)||obj.data.lessons.length>2000||obj.data.questions.length>5000||obj.data.contests.length>1000)throw Error('Nieprawidłowy format');data=withHistoryLessons(obj.data);save();show('panel');alert('Wczytano kopię materiałów')}catch{alert('Nie można wczytać pliku. Sprawdź format kopii FotoAkademii.')}});document.getElementById('reset')?.addEventListener('click',()=>{if(confirm('Przywrócić materiały przykładowe? Własne wpisy znikną z tego urządzenia.')){data=structuredClone(defaults);save();show('panel')}});document.querySelectorAll('[data-delete]').forEach(x=>x.onclick=()=>{let [kind,id]=x.dataset.delete.split(':');if(!confirm('Usunąć wpis?'))return;if(kind==='lesson')data.lessons=data.lessons.filter(l=>l.id!==id);if(kind==='contest')data.contests.splice(Number(id),1);save();show('panel')})}show();syncMaterialIcon();if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const serviceWorker = navigator.serviceWorker;
   let alreadyControlled = Boolean(serviceWorker.controller);
   serviceWorker.addEventListener('controllerchange', () => {
