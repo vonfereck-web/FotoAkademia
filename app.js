@@ -149,7 +149,10 @@ function withHistoryLessons(content) {
 }
 
 function historyTimeline() {
-  return `<nav class="history-timeline" aria-label="Oś czasu historii fotografii">
+  return `<aside class="notice" aria-label="Materiał do powtórki">
+    <strong>Podsumowanie wiedzy: historia obrazu fotograficznego</strong><br>
+    <a href="./materialy/historia-obrazu-fotograficznego.pdf" target="_blank" rel="noopener">Otwórz rozszerzony materiał (PDF, 8 stron)</a>
+  </aside><nav class="history-timeline" aria-label="Oś czasu historii fotografii">
     <h3>Od światła do fotografii cyfrowej</h3>
     <ol>${historyChapters.map(chapter => `<li><a href="#history-${chapter.id}">
       <span aria-hidden="true">${chapter.icon}</span>
