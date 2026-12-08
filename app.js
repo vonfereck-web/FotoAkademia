@@ -150,6 +150,13 @@ function withHistoryLessons(content) {
 
 const materials = [
   {
+    id: 'obiektywy-kompendium-rozszerzone-pdf',
+    module: 'obiektywy',
+    title: 'Obiektywy – kompendium rozszerzone',
+    url: './materialy/obiektywy-kompendium-rozszerzone.pdf',
+    linkText: 'Otwórz kompendium (PDF, 23 strony)'
+  },
+  {
     id: 'historia-obrazu-fotograficznego-pdf',
     module: 'historia',
     title: 'Podsumowanie wiedzy: historia obrazu fotograficznego',
